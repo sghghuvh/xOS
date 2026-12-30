@@ -1,136 +1,121 @@
 # xOS
 
-**xOS** 是一个面向 **ARM64** 设备的 Android **GSI**（Generic System Image，通用系统镜像）。
-GSI 不绑定具体机型：只要设备符合 Project Treble 规范并通过了 bootloader 解锁，就可以把这个镜像刷进 `system` 分区，覆盖厂商自带的系统。
+**xOS** 是一套跑在 **Android 虚拟机里**的自制系统 —— 不用解锁 bootloader、不用刷真机，出问题也不会变砖。
 
-- 最新版本：**xOS 0.2 ARM64**（`xOS-0.2-arm64.img.xz`）
-- 历史版本：**xOS 0.1**（首个 ARM64 GSI 构建，`xOS-0.1-arm64.img.xz`）
-- 下载地址：本仓库的 [Releases](https://github.com/sghghuvh/xOS/releases) 页面
+它由两部分组成：
 
-> ⚠️ 刷机有风险。刷入 GSI 会**清空设备数据**，操作不当可能导致无法开机。请务必先备份、并确认你能自行恢复原厂系统。
+- **系统镜像**：`xOS-0.2-arm64.img.xz`，基于 crDroid 13.1（Android 13）GSI 的 arm64-ab 版本改造，自带 GApps，默认分辨率 1080×2340 / 450 dpi（可在虚拟机「配置」里改）。
+- **xOS Home**：配套的自制桌面 APK（当前版本 **0.2**），装进虚拟机并设为默认主屏幕后，就是完整的 xOS 使用形态。
 
----
-
-## 一、刷机前先确认这三件事
-
-| 检查项 | 命令 | 期望结果 |
+| 版本 | 镜像 | 说明 |
 | --- | --- | --- |
-| 设备支持 Treble | `adb shell getprop ro.treble.enabled` | `true` |
-| CPU 架构是 ARM64 | `adb shell getprop ro.product.cpu.abilist` | 包含 `arm64-v8a` |
-| 分区类型（A/B 或 A-only） | `adb shell getprop ro.build.ab_update` | `true` 为 A/B，空为 A-only |
+| **xOS 0.2 ARM64**（最新） | `xOS-0.2-arm64.img.xz` | 当前推荐版本 |
+| xOS 0.1 | `xOS-0.1-arm64.img.xz` | 首个 ARM64 构建 |
 
-补充条件：
+下载地址：[Releases](https://github.com/sghghuvh/xOS/releases)
 
-1. **bootloader 已解锁**（各厂商方式不同，常见是 `fastboot flashing unlock` 或 `fastboot oem unlock`，部分机型需在开发者选项里先打开「OEM 解锁」）。
-2. 电脑上已安装 **platform-tools**（`adb` / `fastboot`），并能正常识别设备。
-3. 手机电量 50% 以上，用**数据线**直连电脑（不要用 hub）。
+> 全程在你的手机里虚拟运行，主机系统不受任何改动；但虚拟机内的数据在删除/重装虚拟机时会一并丢失，重要资料先导出来。
 
 ---
 
-## 二、刷入步骤
+## 一、准备
 
-### 1. 下载并解压
-
-从 Releases 页面下载对应的 `.img.xz`，然后解压出 `.img`：
-
-```bash
-# Linux / macOS
-xz -dk xOS-0.2-arm64.img.xz
-
-# Windows（PowerShell 7+）
-xz -dk .\xOS-0.2-arm64.img.xz
-# 或者用 7-Zip 右键解压，得到 xOS-0.2-arm64.img
-```
-
-解压后的镜像大小通常是几个 GB，确认磁盘空间足够。
-
-### 2. 进入 bootloader
-
-```bash
-adb devices          # 先确认设备已授权连接
-adb reboot bootloader
-fastboot devices     # 能看到设备序列号才继续
-```
-
-### 3. 关闭 verity / verification（多数机型需要）
-
-刷 GSI 到 `system` 分区时，原厂的 dm-verity 校验会导致无法开机。用**原厂**的 vbmeta 镜像关闭校验（如果手上没有原厂 vbmeta，可跳过这一步，失败时再回头处理）：
-
-```bash
-fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
-```
-
-### 4. 刷入 system
-
-**A-only 设备**（`ro.build.ab_update` 为空）：
-
-```bash
-fastboot flash system xOS-0.2-arm64.img
-```
-
-**A/B 设备**（`ro.build.ab_update=true`）：需要先进 fastbootd 才能写逻辑分区。
-
-```bash
-fastboot reboot fastboot        # 屏幕会进入 fastbootd 界面
-fastboot devices                # 确认仍在连接状态
-fastboot flash system xOS-0.2-arm64.img
-```
-
-> A/B 设备如果只想刷到当前槽位，也可以用 `fastboot flash system_a xOS-0.2-arm64.img`（槽位名以 `fastboot getvar current-slot` 的结果为准）。
-
-如果报错 **`Not enough space to build proposed filesystem`**（逻辑分区空间不够），先删掉用不到的动态分区再刷：
-
-```bash
-fastboot delete-logical-partition product_a
-fastboot delete-logical-partition product
-fastboot flash system xOS-0.2-arm64.img
-```
-
-### 5. 清空数据并重启
-
-```bash
-fastboot -w                    # 清 userdata（会丢数据，但 GSI 首次启动必须清）
-fastboot reboot
-```
-
-首次开机会比平时慢（3–10 分钟），属正常现象。
+1. 一台 **ARM64** 安卓手机，系统 **Android 10 及以上**（AndVM 只在同架构上直接虚拟化，不做跨架构翻译）。
+2. 安装虚拟机 App **AndVM**。
+3. 下载 `xOS-0.2-arm64.img.xz` 和 `xOS Home` 的 APK。
+4. 至少留出 **2 GB 以上**可用空间（导入时还会按分配再占用一部分）。
 
 ---
 
-## 三、想回到原来的系统
+## 二、把 xOS 镜像导入虚拟机
 
-GSI 只是覆盖了 `system` 分区，**原厂系统镜像还在你手上就能回去**：
+1. **先解压**。AndVM 只认 `.img` / `.zip`，不认 `.xz`：
 
-```bash
-fastboot flash system 原厂system.img
-# 或者直接用厂商的整包线刷工具 / 官方救砖包恢复
-fastboot -w
-fastboot reboot
-```
+   ```bash
+   # 电脑上（Linux / macOS）
+   xz -dk xOS-0.2-arm64.img.xz
+   ```
 
-建议在刷 xOS 之前，先用厂商工具或 `fastboot` 备份一份原厂 `system.img`。
+   手机上用 ZArchiver、MT 管理器等工具解压，得到一个 `.img` 文件（解压后通常是几个 GB）。
+
+2. 打开 AndVM，点首页右下角的 **「+」→「导入 ROM」**。
+
+3. 选中刚解压出来的 `xOS-0.2-arm64.img`。
+
+4. 配置虚拟机：
+   - **名称**：例如 `xOS-0.2`
+   - **内存**：建议 **2 GB 起**，低于这个值容易卡在开机
+   - **导入分区**：勾选 **System**
+
+5. 点 **「开始导入」**，等进度走完。
+
+6. 回到首页，点击刚生成的虚拟机卡片 → **「启动虚拟机」**。首次启动大约 30 秒到几分钟，之后就能进入 xOS 桌面。
 
 ---
 
-## 四、常见问题
+## 三、把 xOS Home 装进虚拟机
+
+三种方式任选一种：
+
+**方式 1：ADB 安装（最稳）**
+
+在 AndVM 的「调试」里打开 ADB，记下界面显示的 `IP:端口`，然后在电脑上执行：
+
+```bash
+adb connect 192.168.1.100:5555    # 换成界面上显示的地址和端口
+adb devices                       # 确认设备在线
+adb install xOSHome.apk           # 换成实际的 APK 文件名
+```
+
+**方式 2：在虚拟机里用浏览器下载（最省事）**
+
+在虚拟机内打开 Chrome 等浏览器，访问 APK 的下载地址，下载完成后点开安装包 → 点「安装」（首次会提示「允许安装未知来源应用」，允许即可）。装好后在「设置 → 应用程序」里能看到 xOS Home，来源会显示为「从 Chrome 下载的应用程序」。
+
+**方式 3：文件导入**
+
+把 APK 传到虚拟机可访问的位置（`/sdcard/Download`），在虚拟机的文件管理器里点开安装。
+
+---
+
+## 四、把 xOS Home 设为默认主屏幕
+
+装好 APK 之后，系统默认的桌面还是原来的启动器（例如「One UI 主屏幕」）。把它换成 xOS Home：
+
+1. 进 **设置 → 应用程序 → xOS Home**（也可以在桌面长按 xOS Home 图标 → 应用信息）。
+2. 滑到「默认值」区域，点 **「设置为默认」→「主屏幕」**。
+3. 在弹出的列表里选 **xOS Home**，然后按一次 Home 键回到桌面 —— 这时看到的就是 xOS 的桌面。
+
+更快的方式：直接按 Home 键，系统弹出「使用以下方式完成操作」时选 **xOS Home → 始终**。
+
+> 如果「设置为默认」里没有「主屏幕」这一项、或者列表里只有原启动器，说明 APK 没被系统识别成桌面应用：确认装的是 xOS Home 的正式版本（应用信息里显示「已安装」、版本 0.2），必要时卸载重装一次，再重启虚拟机。
+
+---
+
+## 五、常见问题
+
+**导入时报「不支持该镜像」/ 导入失败**
+多半是没解压 —— 传进去的仍是 `.img.xz`。先解压成 `.img`；解压后文件明显变小或打不开，说明解压工具没解完整，换 ZArchiver 再试。
 
 **卡在开机动画 / 无限重启**
-检查顺序：设备是否 arm64 → 是否真的支持 Treble → 是否已关闭 verity/verification → 是否执行过 `fastboot -w`。四项都满足仍然起不来，多半是该机型 GSI 兼容性不足，直接刷回原厂。
+内存给得太小是首因（拉到 2 GB 以上）；其次确认导入分区勾的是 **System**。仍然起不来，就删掉这个虚拟机重新导入一次。
 
-**`fastboot flash system` 提示 `Partition not found`**
-说明设备是 A/B 且当前不在 fastbootd。执行 `fastboot reboot fastboot` 后重试。
+**每次开机又回到原来的桌面**
+默认主屏幕没设成功。重新走一遍 **设置 → 应用程序 → xOS Home → 设置为默认 → 主屏幕 → 选 xOS Home**；机器里同时装了多个桌面时，系统有时会把默认值抢回去，重设即可。
 
-**`fastboot devices` 看不到设备**
-换 USB 口 / 换线；Windows 下可能需要装厂商 USB 驱动；Linux 下需要配置 udev 规则（`adb` 能看到、`fastboot` 看不到，通常就是驱动或权限问题）。
+**「设置为默认」里找不到「主屏幕」**
+APK 没有被识别为桌面应用。确认装的是 xOS Home 正式版（应用信息里显示「已安装」），卸载后重装，再重启虚拟机。
 
-**刷完没有 Google 服务**
-GSI 通常不带 GApps。若要 GApps，需要另外刷入与系统版本匹配的 GApps 包，或改用带 GApps 的 GSI 变体。
+**`adb connect` 连不上**
+确认虚拟机已经**启动**并且 ADB 是开着的，地址端口用 AndVM 界面上显示的那一组；连不上时先 `adb kill-server` 再重连。
 
-**能开机但通话 / 相机 / 指纹不可用**
-GSI 只带通用 HAL，部分机型的专有硬件（相机算法、指纹、VoLTE 等）依赖厂商闭源驱动，GSI 上可能不可用，这属于预期限制。
+**虚拟机里的应用装不上**
+APK 需要与 arm64 架构匹配；签名冲突时先卸载旧版本再装。
+
+**想恢复到干净状态**
+用 AndVM 的**快照**功能：调好环境后存一份快照，出问题一键回滚，不用重新导入镜像。
 
 ---
 
-## 五、免责声明
+## 六、说明
 
-本项目按「现状」提供，不附带任何担保。刷机导致的数据丢失、设备损坏、保修失效等后果由使用者自行承担。请仅在**你自己拥有、且已解锁 bootloader** 的设备上操作。
+xOS 是个人项目，镜像与 APK 按「现状」提供，不附带任何担保。虚拟机的创建、删除、分区清理等操作由使用者自行负责；请在**你自己拥有的设备**上操作。
