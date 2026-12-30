@@ -5,14 +5,15 @@
 它由两部分组成：
 
 - **系统镜像**：`xOS-0.2-arm64.img.xz`，基于 crDroid 13.1（Android 13）GSI 的 arm64-ab 版本改造，自带 GApps，默认分辨率 1080×2340 / 450 dpi（可在虚拟机「配置」里改）。
-- **xOS Home**：配套的自制桌面 APK（当前版本 **0.2**），装进虚拟机并设为默认主屏幕后，就是完整的 xOS 使用形态。
+- **xOS Home**：配套的自制桌面 APK（当前版本 **0.2**，包名 `com.xos.home`），装进虚拟机并设为默认主屏幕后，就是完整的 xOS 使用形态。
 
-| 版本 | 镜像 | 说明 |
+| 文件 | 用途 | 下载 |
 | --- | --- | --- |
-| **xOS 0.2 ARM64**（最新） | `xOS-0.2-arm64.img.xz` | 当前推荐版本 |
-| xOS 0.1 | `xOS-0.1-arm64.img.xz` | 首个 ARM64 构建 |
+| `xOS-0.2-arm64.img.xz` | 系统镜像（最新，推荐） | [下载](https://github.com/sghghuvh/xOS/releases/download/v0.2/xOS-0.2-arm64.img.xz) |
+| `xOSHome-0.2.apk` | xOS 桌面，装进虚拟机 | [下载](https://github.com/sghghuvh/xOS/releases/download/v0.2/xOSHome-0.2.apk) |
+| `xOS-0.1-arm64.img.xz` | 历史版本（首个 ARM64 构建） | [下载](https://github.com/sghghuvh/xOS/releases/download/v0.1/xOS-0.1-arm64.img.xz) |
 
-下载地址：[Releases](https://github.com/sghghuvh/xOS/releases)
+全部文件都在 [Releases](https://github.com/sghghuvh/xOS/releases) 页面。APK 校验值（可选）：SHA-256 `366dcc0b9fb8f9082ad4a887004ff3eba0246bb4e009713b1e632dbd618f9e28`。
 
 > 全程在你的手机里虚拟运行，主机系统不受任何改动；但虚拟机内的数据在删除/重装虚拟机时会一并丢失，重要资料先导出来。
 
@@ -21,8 +22,8 @@
 ## 一、准备
 
 1. 一台 **ARM64** 安卓手机，系统 **Android 10 及以上**（AndVM 只在同架构上直接虚拟化，不做跨架构翻译）。
-2. 安装虚拟机 App **AndVM**。
-3. 下载 `xOS-0.2-arm64.img.xz` 和 `xOS Home` 的 APK。
+2. 安装虚拟机 App **AndVM**（开源项目）：从 [AndVM 官方 Releases](https://github.com/AndVM-Dev/AndVM/releases) 或官网 [andvm.cn](https://andvm.cn/) 下载最新版 APK（当前 V0.0.12 BETA）安装，通过它来导入并运行 xOS。
+3. 下载系统镜像 `xOS-0.2-arm64.img.xz` 和桌面 `xOSHome-0.2.apk`。
 4. 至少留出 **2 GB 以上**可用空间（导入时还会按分配再占用一部分）。
 
 ---
@@ -49,7 +50,7 @@
 
 5. 点 **「开始导入」**，等进度走完。
 
-6. 回到首页，点击刚生成的虚拟机卡片 → **「启动虚拟机」**。首次启动大约 30 秒到几分钟，之后就能进入 xOS 桌面。
+6. 回到首页，点击刚生成的虚拟机卡片 → **「启动虚拟机」**。首次启动大约 30 秒到几分钟，之后就能进入系统桌面。
 
 ---
 
@@ -64,12 +65,16 @@
 ```bash
 adb connect 192.168.1.100:5555    # 换成界面上显示的地址和端口
 adb devices                       # 确认设备在线
-adb install xOSHome.apk           # 换成实际的 APK 文件名
+adb install xOSHome-0.2.apk
 ```
 
 **方式 2：在虚拟机里用浏览器下载（最省事）**
 
-在虚拟机内打开 Chrome 等浏览器，访问 APK 的下载地址，下载完成后点开安装包 → 点「安装」（首次会提示「允许安装未知来源应用」，允许即可）。装好后在「设置 → 应用程序」里能看到 xOS Home，来源会显示为「从 Chrome 下载的应用程序」。
+在虚拟机内打开 Chrome 等浏览器，访问 APK 下载地址：
+
+`https://github.com/sghghuvh/xOS/releases/download/v0.2/xOSHome-0.2.apk`
+
+下载完成后点开安装包 → 点「安装」（首次会提示「允许安装未知来源应用」，允许即可）。装好后在「设置 → 应用程序」里能看到 xOS Home，来源会显示为「从 Chrome 下载的应用程序」。
 
 **方式 3：文件导入**
 
